@@ -1,0 +1,18 @@
+<%- include("partials/header", {title}) %>
+<section class="hero">
+  <div class="hero-copy"><span class="eyebrow">STYLE THAT MOVES WITH YOU</span><h1>Bring Quality<br>to Your Step.</h1><p>Step into confidence with footwear and accessories chosen for your everyday style.</p><a class="btn gold" href="#shop">Explore collection <span>↗</span></a></div>
+  <div class="hero-art"><div class="hero-ring"></div><div class="hero-label">QUALITY<br><b>IN EVERY STEP</b></div><div class="hero-shoe">CS</div></div>
+  <div class="hero-foot">COOL SMITH FOOTWEAR <span>EST. WITH STYLE</span></div>
+</section>
+<section id="categories" class="section">
+  <div class="section-head"><div><span class="eyebrow">FIND YOUR FIT</span><h2>Shop by category</h2></div><p>Pieces for every pace and personality.</p></div>
+  <div class="category-grid"><% categories.forEach((c,i)=>{ %><a class="category-card cat-<%= i %>" href="/?category=<%= c %>"><span>0<%= i+1 %></span><b><%= c %></b><small>Explore collection ↗</small></a><% }) %></div>
+</section>
+<section id="shop" class="section shop-section">
+  <div class="section-head"><div><span class="eyebrow">THE COLLECTION</span><h2>Featured products</h2></div><form class="search" method="get" action="/"><input name="q" placeholder="Search footwear & accessories" value="<%= (typeof query !== 'undefined' && query) || '' %>"><button>Search</button></form></div>
+  <div class="filters"><a href="/">All</a><% categories.forEach(c=>{ %><a href="/?category=<%= c %>"><%= c %></a><% }) %></div>
+  <% if (!products.length) { %><div class="empty"><div class="empty-icon">✳</div><h3>Your next favourite pair starts here.</h3><p>Our collection is being prepared. Check back soon or contact us on WhatsApp.</p></div>
+  <% } else { %><div class="product-grid"><% products.forEach(p=>{ %><article class="product-card"><a class="product-image" href="/product/<%= p.id %>"><% if(p.image_url){ %><img src="<%= p.image_url %>" alt="<%= p.name %>"><% } else { %><span class="image-placeholder">CS</span><% } %><span class="view-tag">VIEW ↗</span></a><div class="product-info"><div><small><%= p.category %> · <%= p.product_type %></small><a href="/product/<%= p.id %>"><h3><%= p.name %></h3></a></div><b><%= money(p.price) %></b></div><form action="/cart/add/<%= p.id %>" method="post"><button class="add-button" <%= p.stock <= 0 ? "disabled" : "" %>><%= p.stock <= 0 ? "Out of stock" : "Add to bag +" %></button></form></article><% }) %></div><% } %>
+</section>
+<section class="promise"><span>01 / QUALITY</span><h2>Good style begins<br>with the right step.</h2><span>02 / CONFIDENCE</span></section>
+<%- include("partials/footer") %>

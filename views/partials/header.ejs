@@ -1,1 +1,36 @@
-
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> | <%= storeName %></title>
+  <meta name="description" content="COOL SMITH FOOTWEAR — Bring Quality to Your Step. Shop footwear and accessories.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark">CS</span>
+    <span><b>COOL SMITH</b><small>FOOTWEAR</small></span>
+  </a>
+  <nav>
+    <a href="/">Shop</a>
+    <a href="/#categories">Categories</a>
+    <a href="/cart">Bag <span class="count"><%= cartCount %></span></a>
+    <% if (user) { %>
+      <a href="/account">My account</a>
+      <% if (user.role === "admin") { %><a href="/admin">Admin</a><% } %>
+      <form class="inline" action="/logout" method="post">
+        <button class="nav-button">Log out</button>
+      </form>
+    <% } else { %>
+      <a href="/login">Log in</a>
+      <a class="nav-join" href="/register">Create account</a>
+    <% } %>
+  </nav>
+</header>
+<% if (notice) { %><div class="notice"><%= notice %></div><% } %>
+<main>

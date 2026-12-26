@@ -24,7 +24,7 @@ npm install
 cp .env.example .env
 ```
 
-Fill in `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `WHATSAPP_NUMBER` in `.env`. Then:
+Fill in `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `WHATSAPP_NUMBER` in `.env`. Use a randomly generated `SESSION_SECRET` with at least 32 characters (for example, generate one with a password manager). Never commit `.env` or share these values. Production startup will stop if `SESSION_SECRET` is missing or too short. Then:
 
 ```bash
 npm run dev
@@ -76,7 +76,8 @@ The owner enters the receiving account name, bank or wallet name (for example OP
 
 ## Important production checklist
 
-- Change the initial admin password and use a unique, long `SESSION_SECRET`.
+- Set a unique, randomly generated `SESSION_SECRET` of at least 32 characters in Render before deploying; the server now refuses production startup without it.
+- Change the initial admin password and keep all credentials in Render environment variables, never in GitHub.
 - Use HTTPS (Render provides it).
 - Configure a real business email and privacy/returns/delivery policies before launch.
 - Test registration, checkout, bank/OPay transfer proof submission, image uploads and admin access.

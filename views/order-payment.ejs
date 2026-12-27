@@ -1,0 +1,31 @@
+
+<%- include("partials/header", {title}) %>
+<section class="section narrow">
+  <span class="eyebrow">ORDER #<%= order.id %> · BANK TRANSFER</span>
+  <h1 class="page-title">Complete your payment</h1>
+  <p class="muted">Transfer the exact order amount to the store account below. Then submit your transfer details and receipt so the owner can verify your payment.</p>
+  <div class="checkout-layout">
+    <div class="checkout-summary">
+      <h3>Store payment account</h3>
+      <% if(settings.account_image_url){ %><img class="account-image" src="<%= settings.account_image_url %>" alt="Store bank account details"><% } %>
+      <p><span>Account name</span><b><%= settings.account_name || "Not set yet" %></b></p>
+      <p><span>Bank / wallet</span><b><%= settings.bank_name || "Not set yet" %></b></p>
+      <p><span>Account number</span><b class="account-number"><%= settings.account_number || "Not set yet" %></b></p>
+      <% if(settings.payment_instructions){ %><p class="instructions"><%= settings.payment_instructions %></p><% } %>
+      <hr><p class="summary-total"><span>Amount to pay</span><b><%= money(order.total) %></b></p>
+    </div>
+    <form class="checkout-form" action="/orders/<%= order.id %>/payment-proof" method="post" enctype="multipart/form-data">
+      <h3>Submit transfer proof</h3>
+      <% if(error){ %><div class="error"><%= error %></div><% } %>
+      <label>Your name<input name="payer_name" required placeholder="Name of the person sending money"></label>
+      <label>Account name used to send<input name="payer_account_name" required placeholder="Name on the sending bank account"></label>
+      <label>Bank / wallet used<select name="payer_bank" required><option value="">Select bank or wallet</option><% ["OPay","PalmPay","Moniepoint","Access Bank","GTBank","First Bank","UBA","Zenith Bank","Fidelity Bank","Union Bank","Sterling Bank","FCMB","Other"].forEach(b=>{ %><option><%= b %></option><% }) %></select></label>
+      <label>Amount sent (₦)<input name="transfer_amount" type="number" min="1" step="0.01" required value="<%= order.total %>"></label>
+      <label>Date and time you sent the money<input name="transfer_time" type="datetime-local" required></label>
+      <label>Upload payment receipt / proof<input name="proof" type="file" accept="image/*" required></label>
+      <p class="muted">Your order stays pending until the owner checks the transfer in the bank or OPay account. Upload a clear receipt. Never share your PIN or OTP.</p>
+      <button class="btn gold full">Submit payment proof</button>
+    </form>
+  </div>
+</section>
+<%- include("partials/footer") %>

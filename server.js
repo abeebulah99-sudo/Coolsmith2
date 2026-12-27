@@ -12,6 +12,11 @@ const { CloudinaryStorage } = require("multer-storage-cloudinary");
 const path = require("path");
 
 const app = express();
+const isProduction = process.env.NODE_ENV === "production";
+const sessionSecret = process.env.SESSION_SECRET;
+if (isProduction && (!sessionSecret || sessionSecret.length < 32)) {
+  throw new Error("SESSION_SECRET must be set to a random value of at least 32 characters in production.");
+}
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : { rejectUnauthorized: false }
@@ -30,7 +35,7 @@ app.use(express.json({ limit: "2mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 app.use(session({
   store: new PgSession({ pool, tableName: "user_sessions", createTableIfMissing: true }),
-  secret: process.env.SESSION_SECRET || "development-only-change-this-secret",
+  secret: sessionSecret || "development-only-change-this-secret",
   resave: false,
   saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 1000 * 60 * 60 * 24 * 7 }
@@ -169,9 +174,12 @@ app.post("/register", authLimiter, async (req, res, next) => {
     const hash = await bcrypt.hash(password, 12);
     const r = await pool.query("INSERT INTO users(name,email,phone,password_hash) VALUES($1,$2,$3,$4) RETURNING id,name,email,role",
       [name, email, phone, hash]);
-    req.session.user = r.rows[0];
-    req.session.notice = "Your account has been created.";
-    res.redirect("/");
+    req.session.regenerate((err) => {
+      if (err) return next(err);
+      req.session.user = r.rows[0];
+      req.session.notice = "Your account has been created.";
+      res.redirect("/");
+    });
   } catch (e) {
     if (e.code === "23505") return res.status(400).render("auth", { title: "Create account", mode: "register", error: "An account with that email already exists. Please log in." });
     next(e);
@@ -195,7 +203,13 @@ app.post("/login", authLimiter, async (req, res, next) => {
     });
   } catch (e) { next(e); }
 });
-app.post("/logout", requireLogin, (req, res) => req.session.destroy(() => res.redirect("/")));
+app.post("/logout", requireLogin, (req, res, next) => {
+  req.session.destroy((err) => {
+    if (err) return next(err);
+    res.clearCookie("connect.sid", { path: "/" });
+    res.redirect("/");
+  });
+});
 
 app.get("/account", requireLogin, async (req, res, next) => {
   try {
@@ -231,7 +245,9 @@ app.post("/cart/update", (req, res) => {
 });
 app.post("/cart/remove/:index", (req, res) => {
   const cart = req.session.cart || [];
-  cart.splice(Number(req.params.index), 1);
+  const index = Number(req.params.index);
+  if (!Number.isInteger(index) || index < 0 || index >= cart.length) return res.redirect("/cart");
+  cart.splice(index, 1);
   req.session.cart = cart;
   res.redirect("/cart");
 });
@@ -260,6 +276,7 @@ app.post("/checkout", requireLogin, async (req, res, next) => {
     if (!items.length) return res.redirect("/cart");
     const userResult = await pool.query("SELECT name,email,phone FROM users WHERE id=$1", [req.session.user.id]);
     const customer = userResult.rows[0];
+    if (!customer) return res.status(401).redirect("/login");
     const phone = (req.body.phone || customer.phone || "").trim();
     const address = (req.body.address || "").trim();
     if (!phone || !address) return res.status(400).render("checkout", { title: "Checkout", cart, error: "Please enter your phone number and delivery address." });

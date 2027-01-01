@@ -19,6 +19,7 @@
   <nav>
     <a href="/">Shop</a>
     <a href="/#categories">Categories</a>
+    <% if (user) { %><a href="/design-request">Custom design</a><% } %>
     <a href="/cart">Bag <span class="count"><%= cartCount %></span></a>
     <% if (user) { %>
       <a href="/account">My account</a>

@@ -67,6 +67,24 @@ async function initDb() {
       category TEXT NOT NULL, product_type TEXT NOT NULL DEFAULT 'Shoes',
       price NUMERIC(12,2) NOT NULL CHECK(price >= 0), sizes TEXT[] DEFAULT '{}',
       stock INTEGER NOT NULL DEFAULT 0, image_url TEXT DEFAULT '',
+      image_urls TEXT[] NOT NULL DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    ALTER TABLE products ADD COLUMN IF NOT EXISTS image_urls TEXT[] NOT NULL DEFAULT '{}';
+    UPDATE products SET image_urls=ARRAY[image_url] WHERE image_url <> '' AND cardinality(image_urls)=0;
+    CREATE TABLE IF NOT EXISTS custom_design_requests (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      customer_name TEXT NOT NULL,
+      customer_email TEXT NOT NULL,
+      contact_phone TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'Shoes',
+      shoe_size TEXT NOT NULL DEFAULT '',
+      budget NUMERIC(12,2),
+      description TEXT NOT NULL,
+      reference_images TEXT[] NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'New',
+      admin_notes TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE TABLE IF NOT EXISTS orders (
@@ -133,6 +151,13 @@ function uploadedImage(req) {
   if (req.file.path) return req.file.path;
   if (req.file.buffer) return `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
   return "";
+}
+function uploadedImages(req) {
+  return (req.files || []).map(file => {
+    if (file.path) return file.path;
+    if (file.buffer) return `data:${file.mimetype};base64,${file.buffer.toString("base64")}`;
+    return "";
+  }).filter(Boolean);
 }
 
 app.get("/health", (req, res) => res.json({ ok: true }));
@@ -323,25 +348,53 @@ app.post("/orders/:id/payment-proof", requireLogin, upload.single("proof"), asyn
   } catch (e) { next(e); }
 });
 
-app.get("/admin", requireAdmin, async (req, res, next) => {
+app.get("/design-request", requireLogin, (req, res) => {
+  res.render("design-request", { title: "Request a custom design", error: null });
+});
+app.post("/design-request", requireLogin, upload.array("reference_images", 8), async (req, res, next) => {
   try {
-    const [products, orders, settings] = await Promise.all([
-      pool.query("SELECT * FROM products ORDER BY created_at DESC"),
-      pool.query("SELECT * FROM orders ORDER BY created_at DESC LIMIT 100"),
-      pool.query("SELECT * FROM store_payment_settings WHERE id=1")
-    ]);
-    res.render("admin", { title: "Admin dashboard", products: products.rows, orders: orders.rows, settings: settings.rows[0] || {} });
+    const description = (req.body.description || "").trim();
+    const phone = (req.body.phone || "").trim();
+    const category = (req.body.category || "Shoes").trim();
+    const size = (req.body.shoe_size || "").trim();
+    const budget = req.body.budget ? Number(req.body.budget) : null;
+    const images = uploadedImages(req);
+    if (description.length < 15 || !phone || (budget !== null && (!Number.isFinite(budget) || budget < 0))) {
+      return res.status(400).render("design-request", { title: "Request a custom design", error: "Please add a phone number and describe your design in at least 15 characters. Enter a valid budget if supplied." });
+    }
+    const userResult = await pool.query("SELECT name,email FROM users WHERE id=$1", [req.session.user.id]);
+    if (!userResult.rowCount) return res.redirect("/login");
+    const customer = userResult.rows[0];
+    await pool.query(
+      "INSERT INTO custom_design_requests(user_id,customer_name,customer_email,contact_phone,category,shoe_size,budget,description,reference_images) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      [req.session.user.id, customer.name, customer.email, phone, category, size, budget, description, images]
+    );
+    req.session.notice = "Your custom design request has been sent. Our team will contact you.";
+    res.redirect("/account");
   } catch (e) { next(e); }
 });
-app.post("/admin/products", requireAdmin, upload.single("image"), async (req, res, next) => {
+
+app.get("/admin", requireAdmin, async (req, res, next) => {
+  try {
+    const [products, orders, settings, designRequests] = await Promise.all([
+      pool.query("SELECT * FROM products ORDER BY created_at DESC"),
+      pool.query("SELECT * FROM orders ORDER BY created_at DESC LIMIT 100"),
+      pool.query("SELECT * FROM store_payment_settings WHERE id=1"),
+      pool.query("SELECT * FROM custom_design_requests ORDER BY created_at DESC LIMIT 100")
+    ]);
+    res.render("admin", { title: "Admin dashboard", products: products.rows, orders: orders.rows, settings: settings.rows[0] || {}, designRequests: designRequests.rows });
+  } catch (e) { next(e); }
+});
+app.post("/admin/products", requireAdmin, upload.array("images", 8), async (req, res, next) => {
   try {
     const { name, description, category, product_type, price, stock, sizes, image_url } = req.body;
-    const image = uploadedImage(req) || image_url || "";
+    const images = [...uploadedImages(req), ...(image_url ? [image_url.trim()] : [])].slice(0, 8);
+    const image = images[0] || "";
     await pool.query(
-      "INSERT INTO products(name,description,category,product_type,price,stock,sizes,image_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
-      [name.trim(), description || "", category, product_type || "Shoes", Number(price), Math.max(0, Number(stock || 0)), (sizes || "").split(",").map(s => s.trim()).filter(Boolean), image]
+      "INSERT INTO products(name,description,category,product_type,price,stock,sizes,image_url,image_urls) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      [name.trim(), description || "", category, product_type || "Shoes", Number(price), Math.max(0, Number(stock || 0)), (sizes || "").split(",").map(s => s.trim()).filter(Boolean), image, images]
     );
-    req.session.notice = "Product added.";
+    req.session.notice = "Product added with " + images.length + " photo(s).";
     res.redirect("/admin");
   } catch (e) { next(e); }
 });
@@ -352,16 +405,28 @@ app.post("/admin/products/:id/delete", requireAdmin, async (req, res, next) => {
     res.redirect("/admin");
   } catch (e) { next(e); }
 });
-app.post("/admin/products/:id", requireAdmin, upload.single("image"), async (req, res, next) => {
+app.post("/admin/products/:id", requireAdmin, upload.array("images", 8), async (req, res, next) => {
   try {
     const { name, description, category, product_type, price, stock, sizes, image_url } = req.body;
-    const image = uploadedImage(req) || image_url || "";
+    const newImages = [...uploadedImages(req), ...(image_url ? [image_url.trim()] : [])].slice(0, 8);
+    const image = newImages[0] || "";
     await pool.query(
-      "UPDATE products SET name=$1,description=$2,category=$3,product_type=$4,price=$5,stock=$6,sizes=$7,image_url=CASE WHEN $8='' THEN image_url ELSE $8 END WHERE id=$9",
-      [name.trim(), description || "", category, product_type || "Shoes", Number(price), Math.max(0, Number(stock || 0)), (sizes || "").split(",").map(s => s.trim()).filter(Boolean), image, req.params.id]
+      "UPDATE products SET name=$1,description=$2,category=$3,product_type=$4,price=$5,stock=$6,sizes=$7,image_url=CASE WHEN $8='' THEN image_url ELSE $8 END,image_urls=CASE WHEN cardinality($9::text[]) = 0 THEN image_urls ELSE $9::text[] END WHERE id=$10",
+      [name.trim(), description || "", category, product_type || "Shoes", Number(price), Math.max(0, Number(stock || 0)), (sizes || "").split(",").map(s => s.trim()).filter(Boolean), image, newImages, req.params.id]
     );
     req.session.notice = "Product updated.";
     res.redirect("/admin");
+  } catch (e) { next(e); }
+});
+
+app.post("/admin/design-requests/:id", requireAdmin, async (req, res, next) => {
+  try {
+    const allowed = ["New", "Reviewing", "Quoted", "Accepted", "Declined", "Completed"];
+    const status = req.body.status;
+    if (allowed.includes(status)) {
+      await pool.query("UPDATE custom_design_requests SET status=$1,admin_notes=$2 WHERE id=$3", [status, (req.body.admin_notes || "").trim(), req.params.id]);
+    }
+    res.redirect("/admin#custom-designs");
   } catch (e) { next(e); }
 });
 

@@ -238,8 +238,11 @@ app.post("/logout", requireLogin, (req, res, next) => {
 
 app.get("/account", requireLogin, async (req, res, next) => {
   try {
-    const orders = await pool.query("SELECT * FROM orders WHERE user_id=$1 ORDER BY created_at DESC", [req.session.user.id]);
-    res.render("account", { title: "My account", orders: orders.rows });
+    const [orders, designRequests] = await Promise.all([
+      pool.query("SELECT * FROM orders WHERE user_id=$1 ORDER BY created_at DESC", [req.session.user.id]),
+      pool.query("SELECT * FROM custom_design_requests WHERE user_id=$1 ORDER BY created_at DESC", [req.session.user.id])
+    ]);
+    res.render("account", { title: "My account", orders: orders.rows, designRequests: designRequests.rows });
   } catch (e) { next(e); }
 });
 

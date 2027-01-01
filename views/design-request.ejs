@@ -1,0 +1,15 @@
+<%- include("partials/header", {title}) %>
+<section class="section narrow design-request-page">
+  <span class="eyebrow">YOUR IDEA, OUR CRAFT</span><h1 class="page-title">Request a custom design</h1>
+  <p class="muted">Tell us what you have in mind and upload up to 8 reference photos. Our team will review your request and contact you to discuss availability, price and timing.</p>
+  <% if(error){ %><div class="error"><%= error %></div><% } %>
+  <form action="/design-request" method="post" enctype="multipart/form-data" class="admin-form design-request-form">
+    <label>What are you looking for?<select name="category"><% ["Shoes","Sandals","Palm Slippers","Belts","Accessories","Other"].forEach(c=>{ %><option><%= c %></option><% }) %></select></label>
+    <label>Your size (if applicable)<input name="shoe_size" placeholder="e.g. 42"></label>
+    <label>Estimated budget in ₦ (optional)<input name="budget" type="number" min="0" step="100"></label>
+    <label>Phone / WhatsApp number<input name="phone" type="tel" required placeholder="Your contact number"></label>
+    <label>Describe your design idea<textarea name="description" rows="6" minlength="15" required placeholder="Describe the colour, material, style, special details and anything else we should know."></textarea></label>
+    <label>Reference photos (up to 8)<input name="reference_images" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Each photo must be 5 MB or less. Upload pictures of the style you want.</small></label>
+    <button class="btn gold full">Send my design request</button>
+  </form>
+</section><%- include("partials/footer") %>

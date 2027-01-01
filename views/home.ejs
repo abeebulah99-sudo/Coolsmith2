@@ -49,8 +49,8 @@
       <% products.forEach(p=>{ %>
         <article class="product-card">
           <a class="product-image" href="/product/<%= p.id %>">
-            <% if(p.image_url){ %>
-              <img src="<%= p.image_url %>" alt="<%= p.name %>">
+            <% if((p.image_urls && p.image_urls.length) || p.image_url){ %>
+              <img src="<%= (p.image_urls && p.image_urls[0]) || p.image_url %>" alt="<%= p.name %>">
             <% } else { %>
               <span class="image-placeholder">CS</span>
             <% } %>
@@ -68,6 +68,7 @@
     </div>
   <% } %>
 </section>
+<section class="section custom-design-promo"><span class="eyebrow">MADE TO MATCH YOUR STYLE</span><h2>Have your own design in mind?</h2><p>Send us your idea and reference photos. Our team will review your request.</p><a class="btn gold" href="/design-request">Request a custom design ↗</a></section>
 <section class="promise">
   <span>01 / QUALITY</span>
   <h2>Good style begins<br>with the right step.</h2>
